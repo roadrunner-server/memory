@@ -1,8 +1,8 @@
 # Changelog
 
-## [6.0.1](https://github.com/roadrunner-server/memory/compare/v6.0.0...v6.0.1) (2026-12-01)
+## 6.0.1 (2026-12-01)
 
+### 🎯 Core
 
-### Miscellaneous Chores
-
-* **deps:** update dependencies, Go workspace toolchain, and CI to PHP 8.6 ([716be60](https://github.com/roadrunner-server/memory/commit/716be604f1c3ac2266ac10eba2ac25c9e4477a20))
+- ✨ **JSON v2**: Migrate job context JSON encoding to `encoding/json/v2`. The JSON encoder encodes nil headers as empty objects and rejects invalid UTF-8 strings. See [PR #265](https://github.com/roadrunner-server/memory/pull/265).
+- 📦 **Dependencies**: Update `github.com/roadrunner-server/api-plugins/v6` to `v6.0.0`, `github.com/roadrunner-server/endure/v2` to `v2.7.2`, `github.com/roadrunner-server/errors` to `v1.6.0`, and the Go toolchain in `go.mod`, `tests/go.mod`, and `go.work` to `go1.27.4`. Update test dependencies (`goridge/v4` to `v4.0.1`, `http/v6` to `v6.1.2`, `jobs/v6` to `v6.1.2`, `pool/v2` to `v2.0.1`, and `rpc/v6` to `v6.0.1`).
