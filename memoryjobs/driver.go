@@ -15,6 +15,7 @@ import (
 	"go.opentelemetry.io/otel/propagation"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/trace"
+	"go.opentelemetry.io/otel/trace/noop"
 )
 
 const (
@@ -47,7 +48,7 @@ type Driver struct {
 	msgInFlightLimit atomic.Int64
 	cond             *sync.Cond
 
-	tracer     *sdktrace.TracerProvider
+	tracer     trace.TracerProvider
 	log        *slog.Logger
 	pipeline   atomic.Pointer[jobs.Pipeline]
 	pq         jobs.Queue
@@ -73,12 +74,13 @@ func FromConfig(
 ) (*Driver, error) {
 	const op = errors.Op("new_in_memory_pipeline")
 
-	if tracer == nil {
-		tracer = sdktrace.NewTracerProvider()
+	var tp trace.TracerProvider = noop.NewTracerProvider()
+	if tracer != nil {
+		tp = tracer
 	}
 
 	jb := &Driver{
-		tracer: tracer,
+		tracer: tp,
 		cond:   sync.NewCond(&sync.Mutex{}),
 		log:    log,
 		pq:     pq,
@@ -125,12 +127,13 @@ func FromPipeline(
 		return nil, err
 	}
 
-	if tracer == nil {
-		tracer = sdktrace.NewTracerProvider()
+	var tp trace.TracerProvider = noop.NewTracerProvider()
+	if tracer != nil {
+		tp = tracer
 	}
 
 	dr := &Driver{
-		tracer:     tracer,
+		tracer:     tp,
 		log:        log,
 		pq:         pq,
 		cond:       sync.NewCond(&sync.Mutex{}),
@@ -150,7 +153,7 @@ func FromPipeline(
 func (c *Driver) Push(ctx context.Context, jb jobs.Message) error {
 	const op = errors.Op("in_memory_push")
 
-	ctx, span := trace.SpanFromContext(ctx).TracerProvider().Tracer(tracerName).Start(ctx, "in_memory_push")
+	ctx, span := c.tracer.Tracer(tracerName).Start(ctx, "in_memory_push")
 	defer span.End()
 
 	pipe := *c.pipeline.Load()
@@ -268,7 +271,12 @@ func (c *Driver) Stop(ctx context.Context) error {
 func (c *Driver) handleItem(ctx context.Context, msg *Item) error {
 	const op = errors.Op("in_memory_handle_request")
 
-	c.prop.Inject(ctx, propagation.HeaderCarrier(msg.headers))
+	if trace.SpanFromContext(ctx).IsRecording() {
+		if msg.headers == nil {
+			msg.headers = make(map[string][]string, 2)
+		}
+		c.prop.Inject(ctx, headerCarrier(msg.headers))
+	}
 
 	if msg.Options.Delay > 0 {
 		if c.goroutines.Load() >= goroutinesMax {
@@ -311,7 +319,7 @@ func (c *Driver) consume() {
 					return
 				}
 
-				ctx := otel.GetTextMapPropagator().Extract(context.Background(), propagation.HeaderCarrier(item.headers))
+				ctx := c.prop.Extract(context.Background(), headerCarrier(item.headers))
 				ctx, span := c.tracer.Tracer(tracerName).Start(ctx, "in_memory_listener")
 
 				c.cond.L.Lock()
@@ -331,11 +339,12 @@ func (c *Driver) consume() {
 				item.Options.cond = c.cond
 				item.Options.stopped = &c.stopped
 
-				if item.headers == nil {
-					item.headers = make(map[string][]string, 1)
+				if span.IsRecording() {
+					if item.headers == nil {
+						item.headers = make(map[string][]string, 2)
+					}
+					c.prop.Inject(ctx, headerCarrier(item.headers))
 				}
-
-				c.prop.Inject(ctx, propagation.HeaderCarrier(item.headers))
 				c.pq.Insert(item)
 
 				c.msgInFlight.Add(1)

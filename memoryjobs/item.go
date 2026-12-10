@@ -128,6 +128,9 @@ func (i *Item) Requeue(headers map[string][]string, delay int) error {
 		return errors.Str("failed to acknowledge the JOB, the pipeline is probably stopped")
 	}
 	i.Options.Delay = delay
+	if i.headers == nil && len(headers) > 0 {
+		i.headers = make(map[string][]string, len(headers))
+	}
 	maps.Copy(i.headers, headers)
 
 	return i.Options.requeueFn(context.Background(), i)
