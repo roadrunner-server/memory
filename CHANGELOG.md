@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.0.2](https://github.com/roadrunner-server/memory/compare/v6.0.1...v6.0.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* **otel:** propagate trace headers case-insensitively and use noop fallback ([#278](https://github.com/roadrunner-server/memory/issues/278)) ([93a6837](https://github.com/roadrunner-server/memory/commit/93a6837915963480a0906d64eeb511adc2fe41b3))
+
 ## 6.0.1 (2026-12-01)
 
 ### 🎯 Core
