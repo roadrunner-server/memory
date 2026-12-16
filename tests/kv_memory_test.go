@@ -553,3 +553,111 @@ func TestInMemoryKVTracer(t *testing.T) {
 
 	assert.Equal(t, expected, uniqueNames)
 }
+
+func TestInMemoryTTLOneSecondRPC(t *testing.T) {
+	const (
+		storage = "memory-rr"
+		rpcAddr = "127.0.0.1:6001"
+	)
+
+	helpers.Start(t, "configs/.rr-in-memory.yaml", []any{
+		&kv.Plugin{},
+		&memory.Plugin{},
+		&rpcPlugin.Plugin{},
+	}, helpers.WithConfigVersion("2023.3.0"), helpers.WithTCPProbe(rpcAddr))
+
+	client := helpers.NewKVClient(t, rpcAddr)
+
+	// Align to 100ms past a whole second so whole-second RFC3339 deadlines
+	// have ~900ms (for +1s) and ~1.9s (for +2s) remaining.
+	alignPastSecond := func() time.Time {
+		target := time.Now().Truncate(time.Second).Add(time.Second + 100*time.Millisecond)
+		time.Sleep(time.Until(target))
+		return time.Now().UTC()
+	}
+
+	hasKeys := func(keys ...string) map[string]bool {
+		items := make([]*kvProto.Item, 0, len(keys))
+		for _, k := range keys {
+			items = append(items, &kvProto.Item{Key: k})
+		}
+		resp := &kvProto.Response{}
+		require.NoError(t, client.Call("kv.Has", &kvProto.Request{Storage: storage, Items: items}, resp))
+
+		present := make(map[string]bool, len(resp.GetItems()))
+		for _, it := range resp.GetItems() {
+			present[it.GetKey()] = true
+		}
+		return present
+	}
+
+	now := alignPastSecond()
+	ttl1 := now.Add(time.Second).Format(time.RFC3339)
+	ttl2 := now.Add(2 * time.Second).Format(time.RFC3339)
+
+	require.NoError(t, client.Call("kv.Set", &kvProto.Request{
+		Storage: storage,
+		Items: []*kvProto.Item{
+			{Key: "key-1", Value: []byte("v1"), Timeout: ttl1},
+			{Key: "key-2", Value: []byte("v2"), Timeout: ttl2},
+			{Key: "permanent", Value: []byte("keep")},
+		},
+	}, &kvProto.Response{}))
+
+	present := hasKeys("key-1", "key-2", "permanent")
+	assert.True(t, present["key-1"])
+	assert.True(t, present["key-2"])
+	assert.True(t, present["permanent"])
+
+	ttlResp := &kvProto.Response{}
+	require.NoError(t, client.Call("kv.TTL", &kvProto.Request{
+		Storage: storage,
+		Items:   []*kvProto.Item{{Key: "key-1"}, {Key: "key-2"}},
+	}, ttlResp))
+	ttlMap := make(map[string]string, len(ttlResp.GetItems()))
+	for _, it := range ttlResp.GetItems() {
+		ttlMap[it.GetKey()] = it.GetTimeout()
+	}
+	assert.Equal(t, ttl1, ttlMap["key-1"])
+	assert.Equal(t, ttl2, ttlMap["key-2"])
+
+	require.Eventually(t, func() bool {
+		return !hasKeys("key-1")["key-1"]
+	}, 2*time.Second, 50*time.Millisecond, "key-1 with 1s TTL did not expire")
+
+	// Wait past the 1s boundary (~1.3s elapsed, ~600ms left on key-2) to confirm 2s TTL keeps its fractional second.
+	time.Sleep(time.Until(now.Add(1300 * time.Millisecond)))
+	assert.True(t, hasKeys("key-2")["key-2"], "key-2 with 2s TTL expired too early")
+
+	require.Eventually(t, func() bool {
+		return !hasKeys("key-2")["key-2"]
+	}, 3*time.Second, 50*time.Millisecond, "key-2 with 2s TTL did not expire")
+
+	// Verify MExpire preserves stored value and expires a 1s whole-second TTL.
+	now = alignPastSecond()
+	ttlMExpire := now.Add(time.Second).Format(time.RFC3339)
+	require.NoError(t, client.Call("kv.MExpire", &kvProto.Request{
+		Storage: storage,
+		Items:   []*kvProto.Item{{Key: "permanent", Timeout: ttlMExpire}},
+	}, &kvProto.Response{}))
+
+	mgetResp := &kvProto.Response{}
+	require.NoError(t, client.Call("kv.MGet", &kvProto.Request{
+		Storage: storage,
+		Items:   []*kvProto.Item{{Key: "permanent"}},
+	}, mgetResp))
+	require.Len(t, mgetResp.GetItems(), 1)
+	assert.Equal(t, []byte("keep"), mgetResp.GetItems()[0].GetValue())
+
+	ttlResp = &kvProto.Response{}
+	require.NoError(t, client.Call("kv.TTL", &kvProto.Request{
+		Storage: storage,
+		Items:   []*kvProto.Item{{Key: "permanent"}},
+	}, ttlResp))
+	require.Len(t, ttlResp.GetItems(), 1)
+	assert.Equal(t, ttlMExpire, ttlResp.GetItems()[0].GetTimeout())
+
+	require.Eventually(t, func() bool {
+		return !hasKeys("permanent")["permanent"]
+	}, 2*time.Second, 50*time.Millisecond, "permanent key updated via MExpire did not expire")
+}

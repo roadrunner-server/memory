@@ -1,10 +1,13 @@
 package memorykv
 
+import "time"
+
 type Item struct {
-	key      string
-	value    []byte
-	timeout  string
-	callback *cb
+	key     string
+	value   []byte
+	timeout string
+	expires time.Time
+	timer   *time.Timer
 }
 
 func (i *Item) Key() string {
@@ -17,4 +20,8 @@ func (i *Item) Value() []byte {
 
 func (i *Item) Timeout() string {
 	return i.timeout
+}
+
+func (i *Item) expired(now time.Time) bool {
+	return !i.expires.IsZero() && !now.Before(i.expires)
 }
