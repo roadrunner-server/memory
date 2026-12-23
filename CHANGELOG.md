@@ -1,13 +1,11 @@
 # Changelog
 
-## [6.0.3](https://github.com/roadrunner-server/memory/compare/v6.0.2...v6.0.3) (2026-12-23)
+## 6.0.3 (2026-12-23)
 
+### 🎯 Core
 
-### Bug Fixes
-
-* **memorykv:** use duration-based timers and expire past TTLs ([c40adc1](https://github.com/roadrunner-server/memory/commit/c40adc1848a5de1e5822a093de7eb8e041755e9e))
-* **memorykv:** use duration-based timers and expire past TTLs ([c40adc1](https://github.com/roadrunner-server/memory/commit/c40adc1848a5de1e5822a093de7eb8e041755e9e))
-* **memorykv:** use duration-based timers and expire past TTLs ([b5fcd02](https://github.com/roadrunner-server/memory/commit/b5fcd022a931fa5b220175f97f77ffd9bbec4c36))
+- 🐛 **KV memory TTL timers**: Replace per-key ticker goroutines in `memorykv` with `time.Time` deadlines and `time.AfterFunc` timers. Preserve sub-second `time.Duration` precision in `Set` and `MExpire` so 1-second RFC 3339 TTLs expire on time. Delete keys when the remaining TTL is zero or negative, and skip storage. Preserve stored values in `MExpire` and add deterministic `testing/synctest` and RPC regression tests. See [PR #282](https://github.com/roadrunner-server/memory/pull/282) and [roadrunner#2502](https://github.com/roadrunner-server/roadrunner/issues/2502).
+- 📦 **Dependencies**: Update `google.golang.org/genproto`, test dependencies, and GitHub Actions workflows.
 
 ## 6.0.2 (2026-12-11)
 
