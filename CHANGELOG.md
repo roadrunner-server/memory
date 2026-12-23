@@ -1,5 +1,14 @@
 # Changelog
 
+## [6.0.3](https://github.com/roadrunner-server/memory/compare/v6.0.2...v6.0.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* **memorykv:** use duration-based timers and expire past TTLs ([c40adc1](https://github.com/roadrunner-server/memory/commit/c40adc1848a5de1e5822a093de7eb8e041755e9e))
+* **memorykv:** use duration-based timers and expire past TTLs ([c40adc1](https://github.com/roadrunner-server/memory/commit/c40adc1848a5de1e5822a093de7eb8e041755e9e))
+* **memorykv:** use duration-based timers and expire past TTLs ([b5fcd02](https://github.com/roadrunner-server/memory/commit/b5fcd022a931fa5b220175f97f77ffd9bbec4c36))
+
 ## 6.0.2 (2026-12-11)
 
 ### 🎯 Core
