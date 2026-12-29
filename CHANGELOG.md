@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.0.4](https://github.com/roadrunner-server/memory/compare/v6.0.3...v6.0.4) (2026-12-29)
+
+
+### Miscellaneous Chores
+
+* **deps:** update endure to v2.7.3 ([ac0b4ab](https://github.com/roadrunner-server/memory/commit/ac0b4ab19a69340288257746e2af6e0988ddab27))
+
 ## 6.0.3 (2026-12-23)
 
 ### 🎯 Core
