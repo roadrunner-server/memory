@@ -14,7 +14,7 @@ require (
 	github.com/roadrunner-server/http/v6 v6.2.3
 	github.com/roadrunner-server/informer/v6 v6.0.1
 	github.com/roadrunner-server/jobs/v6 v6.2.0
-	github.com/roadrunner-server/kv/v6 v6.0.1
+	github.com/roadrunner-server/kv/v6 v6.0.2
 	github.com/roadrunner-server/logger/v6 v6.0.1
 	github.com/roadrunner-server/memory/v6 v6.0.3
 	github.com/roadrunner-server/resetter/v6 v6.0.0
